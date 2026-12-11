@@ -3818,86 +3818,185 @@ function run(Player)
 	end)
 
 
-
-
 local currentMorph = 1
 
--- ===== GUI: 3 BOTÕES NO CANTO SUPERIOR DIREITO =====
+-- ===== GUI: 1 BOTÃO UV + 2 SLIDERS (com valor embaixo) =====
 local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-local oldGui = playerGui:FindFirstChild("MorphButtonsGui")
+local oldGui = playerGui:FindFirstChild("MorphSlidersGui")
 if oldGui then oldGui:Destroy() end
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "MorphButtonsGui"
+gui.Name = "MorphSlidersGui"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.Parent = playerGui
 
 local container = Instance.new("Frame")
-container.Size = UDim2.new(0, 120, 0, 150)
-container.Position = UDim2.new(1, -130, 0, 10) -- canto superior direito
-container.BackgroundTransparency = 1
+container.Size = UDim2.new(0, 160, 0, 125)          -- altura aumentou pra caber os valores
+container.Position = UDim2.new(1, -170, 0, 8)
+container.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+container.BackgroundTransparency = 0.15
+container.BorderSizePixel = 0
 container.Parent = gui
 
-local function makeButton(text, yOffset, callback)
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 40)
-    btn.Position = UDim2.new(0, 0, 0, yOffset)
-    btn.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-    btn.BackgroundTransparency = 0.2
-    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 16
-    btn.Text = text
-    btn.AutoButtonColor = true
-    btn.Parent = container
+local uiCorner = Instance.new("UICorner")
+uiCorner.CornerRadius = UDim.new(0, 8)
+uiCorner.Parent = container
 
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 8)
-    corner.Parent = btn
+local uiStroke = Instance.new("UIStroke")
+uiStroke.Color = Color3.fromRGB(80, 80, 80)
+uiStroke.Thickness = 1
+uiStroke.Parent = container
 
-    local stroke = Instance.new("UIStroke")
-    stroke.Color = Color3.fromRGB(80, 80, 80)
-    stroke.Thickness = 1
-    stroke.Parent = btn
+-- ===== BOTÃO UV =====
+local uvBtn = Instance.new("TextButton")
+uvBtn.Size = UDim2.new(1, -14, 0, 22)
+uvBtn.Position = UDim2.new(0, 7, 0, 5)
+uvBtn.BackgroundColor3 = Color3.fromRGB(0, 120, 200)
+uvBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+uvBtn.Font = Enum.Font.GothamBold
+uvBtn.TextSize = 12
+uvBtn.Text = "Clothes"
+uvBtn.AutoButtonColor = true
+uvBtn.Parent = container
 
-    btn.MouseButton1Click:Connect(callback)
-    return btn
-end
+local uvCorner = Instance.new("UICorner")
+uvCorner.CornerRadius = UDim.new(0, 6)
+uvCorner.Parent = uvBtn
 
--- Botão 1: Toggle UV (equivalente à tecla C)
-makeButton("Clothes", 0, function()
+uvBtn.MouseButton1Click:Connect(function()
     PlayerData[Player.Name].UVToggle = not PlayerData[Player.Name].UVToggle
     Function.CharacterExecute(Player.Character, Player.Name)
     warn("Toggled UV")
 end)
 
--- Botão 2: Scale + (equivalente à tecla ])
-makeButton("Scale +", 50, function()
-    PlayerData[Player.Name].BreastsScale = PlayerData[Player.Name].BreastsScale + 0.1
-    PlayerData[Player.Name].ButtsScale = PlayerData[Player.Name].ButtsScale + 0.1
-    warn("Breasts set to "..PlayerData[Player.Name].BreastsScale)
-    warn("Butts set to "..PlayerData[Player.Name].ButtsScale)
-    Function.CharacterExecute(Player.Character, Player.Name)
-end)
+-- ===== SLIDER com valor embaixo =====
+local function makeSlider(labelText, yOffset, minVal, maxVal, getVal, setVal)
+    -- Label (nome)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -14, 0, 12)
+    label.Position = UDim2.new(0, 7, 0, yOffset)
+    label.BackgroundTransparency = 1
+    label.Text = labelText
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 11
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = container
 
--- Botão 3: Scale - (equivalente à tecla [)
-makeButton("Scale -", 100, function()
-    PlayerData[Player.Name].BreastsScale = PlayerData[Player.Name].BreastsScale - 0.1
-    PlayerData[Player.Name].ButtsScale = PlayerData[Player.Name].ButtsScale - 0.1
-    warn("Breasts set to "..PlayerData[Player.Name].BreastsScale)
-    warn("Butts set to "..PlayerData[Player.Name].ButtsScale)
-    Function.CharacterExecute(Player.Character, Player.Name)
-end)
+    -- Valor (embaixo do slider)
+    local valueLabel = Instance.new("TextLabel")
+    valueLabel.Size = UDim2.new(1, -14, 0, 12)
+    valueLabel.Position = UDim2.new(0, 7, 0, yOffset + 26)  -- fica abaixo da barra
+    valueLabel.BackgroundTransparency = 1
+    valueLabel.Text = string.format("%.2f", getVal())
+    valueLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
+    valueLabel.Font = Enum.Font.GothamBold
+    valueLabel.TextSize = 10
+    valueLabel.TextXAlignment = Enum.TextXAlignment.Right
+    valueLabel.Parent = container
 
--- ===== (OPCIONAL) manter teclas B, P, = se quiser =====
+    -- Barra
+    local bar = Instance.new("Frame")
+    bar.Size = UDim2.new(1, -14, 0, 5)
+    bar.Position = UDim2.new(0, 7, 0, yOffset + 14)
+    bar.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    bar.BorderSizePixel = 0
+    bar.Parent = container
+
+    local barCorner = Instance.new("UICorner")
+    barCorner.CornerRadius = UDim.new(1, 0)
+    barCorner.Parent = bar
+
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new(0, 0, 1, 0)
+    fill.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+    fill.BorderSizePixel = 0
+    fill.Parent = bar
+
+    local fillCorner = Instance.new("UICorner")
+    fillCorner.CornerRadius = UDim.new(1, 0)
+    fillCorner.Parent = fill
+
+    local knob = Instance.new("Frame")
+    knob.Size = UDim2.new(0, 10, 0, 10)
+    knob.Position = UDim2.new(0, 0, 0.5, -5)
+    knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    knob.BorderSizePixel = 0
+    knob.Parent = bar
+
+    local knobCorner = Instance.new("UICorner")
+    knobCorner.CornerRadius = UDim.new(1, 0)
+    knobCorner.Parent = knob
+
+    local dragging = false
+
+    local function updateVisual(val)
+        local alpha = math.clamp((val - minVal) / (maxVal - minVal), 0, 1)
+        fill.Size = UDim2.new(alpha, 0, 1, 0)
+        knob.Position = UDim2.new(alpha, -5, 0.5, -5)
+        valueLabel.Text = string.format("%.2f", val)   -- atualiza o valor embaixo
+    end
+
+    local function setFromInput(inputX)
+        local absX = bar.AbsolutePosition.X
+        local absW = bar.AbsoluteSize.X
+        if absW <= 0 then return end
+        local alpha = math.clamp((inputX - absX) / absW, 0, 1)
+        local val = minVal + (maxVal - minVal) * alpha
+        setVal(val)
+        updateVisual(val)
+    end
+
+    bar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            setFromInput(input.Position.X)
+        end
+    end)
+
+    knob.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+        end
+    end)
+
+    game:GetService("UserInputService").InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            setFromInput(input.Position.X)
+        end
+    end)
+
+    game:GetService("UserInputService").InputEnded:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+            dragging = false
+            Function.CharacterExecute(Player.Character, Player.Name)
+        end
+    end)
+
+    updateVisual(getVal())
+end
+
+makeSlider("Breasts", 32, 0.0, 5.0,
+    function() return PlayerData[Player.Name].BreastsScale end,
+    function(v) PlayerData[Player.Name].BreastsScale = v end
+)
+
+makeSlider("Butts", 72, 0.0, 5.0,   -- yOffset ajustado pra caber o valor do primeiro
+    function() return PlayerData[Player.Name].ButtsScale end,
+    function(v) PlayerData[Player.Name].ButtsScale = v end
+)
+
+-- ===== TECLAS RESTANTES (B, P, =) =====
 game:GetService("UserInputService").InputBegan:Connect(function(input, gpe)
     if gpe then return end
+
     if input.KeyCode == Enum.KeyCode.B then
         for _, v in pairs(Players:GetPlayers()) do
             Function.CharacterExecute(v.Character, v.Name)
         end
     end
+
     if input.KeyCode == Enum.KeyCode.P then
         local partList = Function.PartListDefault()
         local keys = {}
@@ -3913,6 +4012,7 @@ game:GetService("UserInputService").InputBegan:Connect(function(input, gpe)
             end)
         end
     end
+
     if input.KeyCode == Enum.KeyCode.Equals then
         local playerMouse = Player:GetMouse()
         local highlight = Instance.new("Highlight")

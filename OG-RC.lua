@@ -5,41 +5,155 @@ local Function = {}
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+-- Código do Spring embutido (Nevermore/Quenty) - sem dependência de rede
+local SPRING_SOURCE = [==[
+local Spring = {}
+Spring.ClassName = "Spring"
+Spring.__index = Spring
+
+function Spring.new(initial, clock)
+	local p0 = initial or 0
+	local springClock = clock or os.clock
+	return setmetatable({
+		_clock = springClock,
+		_time0 = springClock(),
+		_position0 = p0,
+		_velocity0 = 0 * p0,
+		_target = p0,
+		_damper = 1,
+		_speed = 1,
+	}, Spring)
+end
+
+function Spring.Impulse(self, velocity)
+	self.Velocity = self.Velocity + velocity
+end
+
+function Spring.TimeSkip(self, delta)
+	local now = self._clock()
+	local position, velocity = self:_positionVelocity(now + delta)
+	self._position0 = position
+	self._velocity0 = velocity
+	self._time0 = now
+end
+
+function Spring.SetTarget(self, value, doNotAnimate)
+	if doNotAnimate then
+		local now = self._clock()
+		self._position0 = value
+		self._velocity0 = 0 * value
+		self._target = value
+		self._time0 = now
+	else
+		self.Target = value
+	end
+end
+
+Spring.__index = function(self, index)
+	if Spring[index] then
+		return Spring[index]
+	elseif index == "Value" or index == "Position" or index == "p" then
+		local position, _ = self:_positionVelocity(self._clock())
+		return position
+	elseif index == "Velocity" or index == "v" then
+		local _, velocity = self:_positionVelocity(self._clock())
+		return velocity
+	elseif index == "Target" or index == "t" then
+		return self._target
+	elseif index == "Damper" or index == "d" then
+		return self._damper
+	elseif index == "Speed" or index == "s" then
+		return self._speed
+	elseif index == "Clock" then
+		return self._clock
+	else
+		error(string.format("%q is not a valid member of Spring", tostring(index)), 2)
+	end
+end
+
+function Spring.__newindex(self, index, value)
+	local now = self._clock()
+	if index == "Value" or index == "Position" or index == "p" then
+		local _, velocity = self:_positionVelocity(now)
+		self._position0 = value
+		self._velocity0 = velocity
+		self._time0 = now
+	elseif index == "Velocity" or index == "v" then
+		local position, _ = self:_positionVelocity(now)
+		self._position0 = position
+		self._velocity0 = value
+		self._time0 = now
+	elseif index == "Target" or index == "t" then
+		local position, velocity = self:_positionVelocity(now)
+		self._position0 = position
+		self._velocity0 = velocity
+		self._target = value
+		self._time0 = now
+	elseif index == "Damper" or index == "d" then
+		local position, velocity = self:_positionVelocity(now)
+		self._position0 = position
+		self._velocity0 = velocity
+		self._damper = value
+		self._time0 = now
+	elseif index == "Speed" or index == "s" then
+		local position, velocity = self:_positionVelocity(now)
+		self._position0 = position
+		self._velocity0 = velocity
+		self._speed = value < 0 and 0 or value
+		self._time0 = now
+	elseif index == "Clock" then
+		local position, velocity = self:_positionVelocity(now)
+		self._position0 = position
+		self._velocity0 = velocity
+		self._clock = value
+		self._time0 = value()
+	else
+		error(string.format("%q is not a valid member of Spring", tostring(index)), 2)
+	end
+end
+
+function Spring._positionVelocity(self, now)
+	local p0 = self._position0
+	local v0 = self._velocity0
+	local p1 = self._target
+	local d = self._damper
+	local s = self._speed
+	local t = s * (now - self._time0)
+	local d2 = d * d
+	local h, si, co
+	if d2 < 1 then
+		h = math.sqrt(1 - d2)
+		local ep = math.exp(-d * t) / h
+		co, si = ep * math.cos(h * t), ep * math.sin(h * t)
+	elseif d2 == 1 then
+		h = 1
+		local ep = math.exp(-d * t) / h
+		co, si = ep, ep * t
+	else
+		h = math.sqrt(d2 - 1)
+		local u = math.exp((-d + h) * t) / (2 * h)
+		local v = math.exp((-d - h) * t) / (2 * h)
+		co, si = u + v, u - v
+	end
+	local a0 = h * co + d * si
+	local a1 = 1 - (h * co + d * si)
+	local a2 = si / s
+	local b0 = -s * si
+	local b1 = s * si
+	local b2 = h * co - d * si
+	return a0 * p0 + a1 * p1 + a2 * v0,
+		b0 * p0 + b1 * p1 + b2 * v0
+end
+
+return Spring
+]==]
+
+local Spring = loadstring(SPRING_SOURCE)()
 
 function run(Player)
 	local Camera = workspace.CurrentCamera
 
 	local IS = game:GetService("InsertService")
-
-	local Spring
-
-
-
-	if RunService:IsStudio() then
-		Spring = require(script.Spring)
-	else
-		local function requireStuff(object,name)
-			local ls = loadstring(game:HttpGet(object))
-			local origEnv = getfenv(ls)
-			getfenv(ls).script = name
-			getfenv(ls).require = function(input)
-				return requireStuff(input)
-			end
-			local check = {pcall(function()
-				return ls()
-			end)}
-			if (check[1]==false) then
-				warn(check[2])
-				return nil
-			else
-				table.remove(check,1)
-				return unpack(check)
-			end
-		end
-
-		Spring = requireStuff("https://raw.githubusercontent.com/Quenty/NevermoreEngine/refs/heads/main/src/spring/src/Shared/Spring.lua","Spring")
-	end
-
 
 	local SelectPlayer = Player.Name
 
@@ -3820,7 +3934,7 @@ function run(Player)
 
 local currentMorph = 1
 
--- ===== GUI: 1 BOTÃO UV + 2 SLIDERS (com valor embaixo) =====
+-- ===== GUI: botão Clothes + botão X (gaveta) + 3 sliders =====
 local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
 local oldGui = playerGui:FindFirstChild("MorphSlidersGui")
 if oldGui then oldGui:Destroy() end
@@ -3832,11 +3946,12 @@ gui.IgnoreGuiInset = true
 gui.Parent = playerGui
 
 local container = Instance.new("Frame")
-container.Size = UDim2.new(0, 160, 0, 125)          -- altura aumentou pra caber os valores
+container.Size = UDim2.new(0, 160, 0, 190)          -- altura pra 3 sliders + linha do topo
 container.Position = UDim2.new(1, -170, 0, 8)
 container.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
 container.BackgroundTransparency = 0.15
 container.BorderSizePixel = 0
+container.ClipsDescendants = true                    -- efeito gaveta
 container.Parent = gui
 
 local uiCorner = Instance.new("UICorner")
@@ -3848,9 +3963,12 @@ uiStroke.Color = Color3.fromRGB(80, 80, 80)
 uiStroke.Thickness = 1
 uiStroke.Parent = container
 
--- ===== BOTÃO UV =====
+-- Tabela de itens que somem quando a gaveta fecha (preenchida pelo makeSlider)
+local drawerItems = {}
+
+-- ===== BOTÃO CLOTHES (esquerda) =====
 local uvBtn = Instance.new("TextButton")
-uvBtn.Size = UDim2.new(1, -14, 0, 22)
+uvBtn.Size = UDim2.new(1, -36, 0, 22)
 uvBtn.Position = UDim2.new(0, 7, 0, 5)
 uvBtn.BackgroundColor3 = Color3.fromRGB(0, 120, 200)
 uvBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -3870,8 +3988,59 @@ uvBtn.MouseButton1Click:Connect(function()
     warn("Toggled UV")
 end)
 
+-- ===== BOTÃO X (direita) — abre/fecha a gaveta =====
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 22, 0, 22)
+closeBtn.Position = UDim2.new(1, -29, 0, 5)
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 14
+closeBtn.Text = "X"
+closeBtn.AutoButtonColor = true
+closeBtn.Parent = container
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 6)
+closeCorner.Parent = closeBtn
+
+local DRAWER_HEIGHT_OPEN   = 190
+local DRAWER_HEIGHT_CLOSED = 34
+
+local isOpen = true
+
+closeBtn.MouseButton1Click:Connect(function()
+    isOpen = not isOpen
+
+    if isOpen then
+        container:TweenSize(
+            UDim2.new(0, 160, 0, DRAWER_HEIGHT_OPEN),
+            Enum.EasingDirection.Out,
+            Enum.EasingStyle.Quad,
+            0.2,
+            true
+        )
+        closeBtn.Text = "X"
+        for _, obj in ipairs(drawerItems) do
+            obj.Visible = true
+        end
+    else
+        container:TweenSize(
+            UDim2.new(0, 160, 0, DRAWER_HEIGHT_CLOSED),
+            Enum.EasingDirection.Out,
+            Enum.EasingStyle.Quad,
+            0.2,
+            true
+        )
+        closeBtn.Text = "+"
+        for _, obj in ipairs(drawerItems) do
+            obj.Visible = false
+        end
+    end
+end)
+
 -- ===== SLIDER com valor embaixo =====
-local function makeSlider(labelText, yOffset, minVal, maxVal, getVal, setVal)
+local function makeSlider(labelText, yOffset, minVal, maxVal, getVal, setVal, step)
     -- Label (nome)
     local label = Instance.new("TextLabel")
     label.Size = UDim2.new(1, -14, 0, 12)
@@ -3887,7 +4056,7 @@ local function makeSlider(labelText, yOffset, minVal, maxVal, getVal, setVal)
     -- Valor (embaixo do slider)
     local valueLabel = Instance.new("TextLabel")
     valueLabel.Size = UDim2.new(1, -14, 0, 12)
-    valueLabel.Position = UDim2.new(0, 7, 0, yOffset + 26)  -- fica abaixo da barra
+    valueLabel.Position = UDim2.new(0, 7, 0, yOffset + 26)
     valueLabel.BackgroundTransparency = 1
     valueLabel.Text = string.format("%.2f", getVal())
     valueLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
@@ -3935,7 +4104,7 @@ local function makeSlider(labelText, yOffset, minVal, maxVal, getVal, setVal)
         local alpha = math.clamp((val - minVal) / (maxVal - minVal), 0, 1)
         fill.Size = UDim2.new(alpha, 0, 1, 0)
         knob.Position = UDim2.new(alpha, -5, 0.5, -5)
-        valueLabel.Text = string.format("%.2f", val)   -- atualiza o valor embaixo
+        valueLabel.Text = string.format("%.2f", val)
     end
 
     local function setFromInput(inputX)
@@ -3944,6 +4113,13 @@ local function makeSlider(labelText, yOffset, minVal, maxVal, getVal, setVal)
         if absW <= 0 then return end
         local alpha = math.clamp((inputX - absX) / absW, 0, 1)
         local val = minVal + (maxVal - minVal) * alpha
+
+        -- Arredonda pro passo, se step for definido
+        if step and step > 0 then
+            val = math.floor(val / step + 0.5) * step
+            val = math.clamp(val, minVal, maxVal)
+        end
+
         setVal(val)
         updateVisual(val)
     end
@@ -3975,16 +4151,27 @@ local function makeSlider(labelText, yOffset, minVal, maxVal, getVal, setVal)
     end)
 
     updateVisual(getVal())
+
+    -- Registra os elementos pra gaveta poder esconder/mostrar
+    table.insert(drawerItems, label)
+    table.insert(drawerItems, valueLabel)
+    table.insert(drawerItems, bar)
 end
 
-makeSlider("Breasts", 32, 0.0, 5.0,
+makeSlider("Breasts", 32, 0.0, 7.0,
     function() return PlayerData[Player.Name].BreastsScale end,
     function(v) PlayerData[Player.Name].BreastsScale = v end
 )
 
-makeSlider("Butts", 72, 0.0, 5.0,   -- yOffset ajustado pra caber o valor do primeiro
+makeSlider("Butts", 72, 0.0, 5.0,
     function() return PlayerData[Player.Name].ButtsScale end,
     function(v) PlayerData[Player.Name].ButtsScale = v end
+)
+
+makeSlider("Physics", 112, 0.0, 20.0,
+    function() return RotationPhysicsMultiply end,
+    function(v) RotationPhysicsMultiply = v end,
+    0.5
 )
 
 -- ===== TECLAS RESTANTES (B, P, =) =====
